@@ -7,7 +7,7 @@
   if (!content || !app) return;
 
   const escape = value => String(value ?? '').replace(/[&<>"']/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[character]));
-  const shortNames = { clarinet: 'Clarinet 고도화', soldier: '장병체감형 AI 챗봇', ts: 'TS AI 공용플랫폼', sc301: 'SC301 AI 상담·예약 챗봇', company: '기업 홈페이지', suwon: '수원시 복지민원 검색', ukkikki: 'Ukkikki', grabpic: 'GrabPic', yutnori: '밀정 윷놀이' };
+  const shortNames = { clarinet: 'Clarinet 고도화', soldier: '장병체감형 AI 챗봇', ts: 'TS AI 공용플랫폼', sc301: 'SC301 AI 상담 챗봇 구축', company: '기업 홈페이지', suwon: '수원시 복지민원 검색', ukkikki: 'Ukkikki', grabpic: 'GrabPic', yutnori: '밀정 윷놀이' };
   const projectUrl = project => `./project.html?id=${encodeURIComponent(project.id)}`;
   const projectKind = project => project.kind === 'work' ? '업무 프로젝트' : '팀 프로젝트 · SSAFY';
   const organization = project => project.kind === 'work' ? content.career.company : 'SSAFY 10기';
@@ -60,12 +60,34 @@
     </div>`;
   }
 
+  function technologyComparison(rows) {
+    if (!rows?.length) return '';
+    return `<table class="tech-comparison" aria-label="프론트엔드 기술 비교 및 선정">
+      <thead><tr><th scope="col">구분</th><th scope="col">비교 대상</th><th scope="col">선택 기술 및 이유</th></tr></thead>
+      <tbody>${rows.map(row => `<tr>
+        <th scope="row">${escape(row.category)}</th>
+        <td><span class="comparison-label" aria-hidden="true">비교 대상</span>${escape(row.alternatives)}</td>
+        <td><span class="comparison-label" aria-hidden="true">선택 기술</span><strong>${escape(row.choice)}</strong><span class="comparison-reason">${escape(row.reason)}</span></td>
+      </tr>`).join('')}</tbody>
+    </table>`;
+  }
+
   function projectDevelopment(project) {
     if (!project.development?.length) return '';
     return `<section class="detail-section" id="development"><h2>주요 개발 내용</h2>${project.development.map((entry, index) => {
       const demo = entry.demo;
-      return `<article class="development-entry"><h3><span class="development-number" aria-hidden="true">${String(index + 1).padStart(2, '0')}</span>${escape(entry.title)}</h3>${entry.paragraphs.map(paragraph => `<p>${escape(paragraph)}</p>`).join('')}${demo ? `<details class="project-demo" data-project-demo="${index}"><summary><span class="project-demo-icon" aria-hidden="true"></span><span>${escape(demo.title)} 시연 보기</span><span class="project-demo-fold" aria-hidden="true">펼치기</span></summary><figure class="project-demo-player"><button type="button" class="project-demo-stage" data-demo-play aria-label="${escape(demo.title)} 시연 재생" aria-pressed="false"><img src="${escape(demo.poster)}" alt="${escape(demo.title)} 미리보기" width="${demo.width}" height="${demo.height}" loading="lazy" decoding="async"><span class="project-demo-overlay" aria-hidden="true">▶</span></button><figcaption><span>${escape(demo.title)}</span><button type="button" data-demo-play aria-label="${escape(demo.title)} 시연 재생" aria-pressed="false">▶ 재생</button></figcaption></figure></details>` : ''}</article>`;
+      return `<article class="development-entry"><h3><span class="development-number" aria-hidden="true">${String(index + 1).padStart(2, '0')}</span>${escape(entry.title)}</h3>${entry.paragraphs.map(paragraph => `<p>${escape(paragraph)}</p>`).join('')}${entry.table ? projectTable(entry.title, entry.table.headers, entry.table.rows) : technologyComparison(entry.comparison)}${entry.conclusion ? `<p>${escape(entry.conclusion)}</p>` : ''}${demo ? `<details class="project-demo" data-project-demo="${index}"><summary><span class="project-demo-icon" aria-hidden="true"></span><span>${escape(demo.title)} 시연 보기</span><span class="project-demo-fold" aria-hidden="true">펼치기</span></summary><figure class="project-demo-player"><button type="button" class="project-demo-stage" data-demo-play aria-label="${escape(demo.title)} 시연 재생" aria-pressed="false"><img src="${escape(demo.poster)}" alt="${escape(demo.title)} 미리보기" width="${demo.width}" height="${demo.height}" loading="lazy" decoding="async"><span class="project-demo-overlay" aria-hidden="true">▶</span></button><figcaption><span>${escape(demo.title)}</span><button type="button" data-demo-play aria-label="${escape(demo.title)} 시연 재생" aria-pressed="false">▶ 재생</button></figcaption></figure></details>` : ''}</article>`;
     }).join('')}</section>`;
+  }
+
+  function projectTable(title, headers, rows) {
+    return `<table class="tech-comparison project-table" aria-label="${escape(title)}">
+      <thead><tr>${headers.map(label => `<th scope="col">${escape(label)}</th>`).join('')}</tr></thead>
+      <tbody>${rows.map(([label, ...cells]) => `<tr>
+        <th scope="row">${escape(label)}</th>
+        ${cells.map((cell, index) => `<td><span class="comparison-label" aria-hidden="true">${escape(headers[index + 1])}</span><span>${escape(cell)}</span></td>`).join('')}
+      </tr>`).join('')}</tbody>
+    </table>`;
   }
 
   function projectDetail() {
@@ -77,12 +99,24 @@
     const next = content.projects[index + 1];
     const detailsTitle = project.detailsTitle || '담당 업무';
     const overview = project.overview || {};
+    const technologies = tokens(project.detailSkills || project.skills.concat(project.detailTools || []));
+    const sections = project.sections || [];
+    const sectionContent = sections.map(({ id, title, paragraphs, table }) =>
+      `<section class="detail-section project-notes" id="${escape(id)}"><h2>${escape(title)}</h2>${paragraphs.map(text => `<p>${escape(text)}</p>`).join('')}${table ? projectTable(title, table.headers, table.rows) : ''}</section>`
+    ).join('');
+    const responsibilities = project.detailHeaders
+      ? projectTable(detailsTitle, project.detailHeaders, project.details.map(item => [item.title, item.text]))
+      : details(project.details);
     const resourceSections = project.resources?.length ? [['resources', '사용 기술·관련 자료']] : [['technologies', '사용 기술'], ...(project.recordLink ? [['record', '소스 코드']] : [])];
     const resourceContent = project.resources?.length
-      ? `<section class="detail-section" id="resources"><h2>사용 기술·관련 자료</h2><p class="skill-tokens">${tokens(project.skills)}</p>${project.resources.map(resource => `<div class="project-resource"><a class="record-link" href="${escape(resource.url)}" target="_blank" rel="noopener noreferrer">${escape(resource.title)} ↗</a>${resource.description ? `<p>${escape(resource.description)}</p>` : ''}</div>`).join('')}</section>`
-      : `<section class="detail-section" id="technologies"><h2>사용 기술</h2><p class="skill-tokens">${tokens(project.skills)}</p></section>${project.recordLink ? `<section class="detail-section" id="record"><h2>소스 코드</h2><a class="record-link" href="${escape(project.recordLink)}" target="_blank" rel="noopener noreferrer">GitHub 저장소 보기 ↗</a></section>` : ''}`;
-    const body = `<nav class="breadcrumb" aria-label="현재 위치"><a href="./projects.html">프로젝트</a><span aria-hidden="true">/</span><span>${escape(shortNames[project.id])}</span></nav><section class="detail-intro" id="overview"><p class="page-kicker">${escape(projectKind(project))}</p><h1>${escape(overview.title || project.name)}</h1><div class="project-metadata"><span class="numeric">${escape(project.period)}</span><span>${escape(organization(project))}</span>${overview.team ? `<span>${escape(overview.team)}</span>` : ''}${overview.status ? `<span>${escape(overview.status)}</span>` : ''}</div><p class="project-description">${escape(overview.description || project.description)}</p>${overview.role ? `<p class="project-role"><strong>담당 역할</strong><span>${escape(overview.role)}</span></p>` : ''}${overview.roleDescription ? `<p class="project-description">${escape(overview.roleDescription)}</p>` : ''}${projectGallery(project)}</section>${projectDevelopment(project)}<section class="detail-section" id="responsibilities"><h2>${escape(detailsTitle)}</h2>${details(project.details)}</section>${resourceContent}<nav class="project-pagination" aria-label="다른 프로젝트">${previous ? `<a class="previous-project" href="${projectUrl(previous)}"><span>← 이전 프로젝트</span>${escape(shortNames[previous.id])}</a>` : ''}${next ? `<a class="next-project" href="${projectUrl(next)}"><span>다음 프로젝트 →</span>${escape(shortNames[next.id])}</a>` : ''}</nav>`;
-    return shell('프로젝트 상세', [['overview', project.overview ? '프로젝트 소개' : '개요'], ...(project.development?.length ? [['development', '주요 개발 내용']] : []), ['responsibilities', detailsTitle], ...resourceSections], body);
+      ? `<section class="detail-section" id="resources"><h2>사용 기술·관련 자료</h2><p class="skill-tokens">${technologies}</p>${project.resources.map(resource => `<div class="project-resource"><a class="record-link" href="${escape(resource.url)}" target="_blank" rel="noopener noreferrer">${escape(resource.title)} ↗</a>${resource.description ? `<p>${escape(resource.description)}</p>` : ''}</div>`).join('')}</section>`
+      : `<section class="detail-section" id="technologies"><h2>사용 기술</h2><p class="skill-tokens">${technologies}</p></section>${project.recordLink ? `<section class="detail-section" id="record"><h2>소스 코드</h2><a class="record-link" href="${escape(project.recordLink)}" target="_blank" rel="noopener noreferrer">GitHub 저장소 보기 ↗</a></section>` : ''}`;
+    const phaseLine = overview.phases
+      ? `<p class="project-phases">${overview.phases.map(phase => `<span>${escape(phase)}</span>`).join('<span class="phase-separator"> · </span>')}</p>`
+      : '';
+    const description = [].concat(overview.description || project.description).map(paragraph => `<p class="project-description">${escape(paragraph)}</p>`).join('');
+    const body = `<nav class="breadcrumb" aria-label="현재 위치"><a href="./projects.html">프로젝트</a><span aria-hidden="true">/</span><span>${escape(shortNames[project.id])}</span></nav><section class="detail-intro" id="overview"><p class="page-kicker">${escape(projectKind(project))}</p><h1>${escape(overview.title || project.name)}</h1><div class="project-metadata"><span class="numeric">${escape(project.period)}</span><span>${escape(organization(project))}</span>${overview.team ? `<span>${escape(overview.team)}</span>` : ''}${overview.status ? `<span>${escape(overview.status)}</span>` : ''}</div>${phaseLine}${description}${overview.role ? `<p class="project-role"><strong>담당 역할</strong><span>${escape(overview.role)}</span></p>` : ''}${overview.roleDescription ? `<p class="project-description">${escape(overview.roleDescription)}</p>` : ''}${projectGallery(project)}</section>${projectDevelopment(project)}${sectionContent}<section class="detail-section" id="responsibilities"><h2>${escape(detailsTitle)}</h2>${responsibilities}</section>${resourceContent}<nav class="project-pagination" aria-label="다른 프로젝트">${previous ? `<a class="previous-project" href="${projectUrl(previous)}"><span>← 이전 프로젝트</span>${escape(shortNames[previous.id])}</a>` : ''}${next ? `<a class="next-project" href="${projectUrl(next)}"><span>다음 프로젝트 →</span>${escape(shortNames[next.id])}</a>` : ''}</nav>`;
+    return shell('프로젝트 상세', [['overview', project.overview ? '프로젝트 소개' : '개요'], ...(project.development?.length ? [['development', '주요 개발 내용']] : []), ...sections.map(section => [section.id, section.title]), ['responsibilities', detailsTitle], ...resourceSections], body);
   }
 
   app.innerHTML = ({ resume, projects, project: projectDetail }[page] || resume)();
